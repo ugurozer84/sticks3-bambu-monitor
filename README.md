@@ -1,33 +1,32 @@
 # StickS3 Bambu Monitor
 
-M5Stack StickS3 (K150) üzerinde Bambu Lab yazıcının yerel kamera görüntüsünü ve baskı durumunu izler.
+English · [Türkçe](README.tr.md)
 
-## Uyumluluk
+Watch a Bambu Lab printer on an M5Stack StickS3 (K150). Press the front or side button to switch between the live camera and print status. The monitor runs on the device and connects directly to the printer over your home network.
 
-P1S üzerinde kamera ve MQTT durum verisi doğrulandı. Firmware, kamerayla donatılmış P1P, A1 ve A1 mini için de aynı TLS/JPEG kamera (TCP 6000) ve MQTT (TCP 8883) bağlantısını kullanır. Bu üç model fiziksel cihazda henüz test edilmedi. Yazıcının yerel erişime izin vermesi gerekir. RTSPS/H.264 kamera kullanan modeller için doğrudan görüntü desteği yoktur.
+![Live P1S camera on a StickS3](docs/images/live-camera.jpg)
 
-## Kurulum
+## Print status and alerts
 
-PlatformIO ile proje klasöründe `pio run -t upload` çalıştır. İlk açılışta veya yan tuşa 10 saniye basılı tuttuğunda StickS3 bir kurulum ağı açar. Telefon kamerasıyla QR kodu okut ve bu ağa katıl. Form açılmazsa tarayıcıya `http://192.168.4.1` yaz.
+The status screen shows the scrolling print filename, printer state, nozzle temperature and progress. Time remaining and estimated finish time appear side by side. The full-height green fill tracks progress, turns red for a paused, cancelled or failed print, and gives way to a yellow screen when the printer reports idle. The finish time uses Türkiye time (UTC+3) and requires network clock synchronization. Stale readings disappear after 90 seconds without an update.
 
-Ev ağının adını ve parolasını, yazıcının yerel IPv4 adresini, seri numarasını ve sekiz karakterli LAN erişim kodunu gir. İsteğe bağlı ikinci bir Wi-Fi ağı tanımlayabilirsin. Yerel bağlantı için kartın bulunduğu ağdan yazıcıya erişilebilmesi gerekir. Kaydettiğinde kart yeniden başlar. Ayarlar kartın NVS belleğinde saklanır. Elektrik kesintilerinden sonra yazıcı adresini korumak için yönlendiricide DHCP rezervasyonu kullan.
+![Status screen showing 24 percent complete, 42 minutes left and an estimated finish at 18:21](docs/images/print-status.jpg)
 
-## Kullanım
+The photos show the earlier Turkish interface. The current firmware and phone setup form use English.
 
-Kısa tuş basışı kamera ile baskı bilgileri arasında geçiş yapar. Bilgi ekranı dosya adını, ilerlemeyi, kalan süreyi, Türkiye saatiyle tahmini bitişi ve nozul sıcaklığını gösterir. Saat eşitlemesi için internet gerekir. Hata alarmı bir dakika çalar ve bir dakika susar. Tuşa basınca onaylanır. Baskı tamamlandığında bir dakikalık melodi çalar.
+A printer error triggers one minute of alarm followed by one minute of silence. Press either button during either interval to acknowledge it. When an observed print finishes, a one-minute melody plays once. A short press ends it early.
 
-## Ekran ve sesler
+## Install and pair
 
-- Açılışta **ugurozer.ai** imzası görünür. Kamera görünümünde JPEG kareler ekranın en-boy oranı korunarak çizilir.
-- Ön veya yan tuşa kısa basarak bilgi ekranını aç. En üstte baskı dosyasının adı yer alır. Uzun adlar kaydırılır. Altında baskı durumu, nozul sıcaklığı, tamamlanan yüzde, kalan süre ve tahmini bitiş saati görünür.
-- Yeşil arka plan soldan sağa baskı yüzdesi kadar dolar. Duraklama, iptal veya başarısız baskıda dolgu kırmızı olur. Yazıcı boşta olduğunu bildirdiğinde tüm ekran sarıya döner.
-- Saat eşitlenene kadar tahmini bitiş alanı iki çizgi gösterir. Yazıcıdan 90 saniye boyunca durum güncellemesi gelmezse panel canlı değerleri beklemeye alır.
-- Yazıcı hata kodu veya başarısız baskı bildirdiğinde hoparlör bir dakika alarm verir, bir dakika susar ve bu döngüyü onaya kadar sürdürür. Sessiz arada da kısa tuş basışı alarmı onaylar. Aynı bildirimin tekrar gelmesi onaylanmış alarmı yeniden başlatmaz.
-- İzlenen bir baskı tamamlandığında bir dakikalık melodi bir kez çalar. Kısa basış melodiyi erken bitirir. Sesli uyarılar ayrı bir görevde çalışır.
-- Wi-Fi kesilirse kart kayıtlı ağları sırayla dener. Kamera ve baskı durumu için ayrı bağlantılar kurar. Önceden tanımlanmış bir WebSocket aktarıcısı olan kurulumlarda ikinci ağ üzerinden aktarıcıya bağlanabilir. Kurulum formu aktarıcı tanımlamaz.
+1. Connect a StickS3 by USB and run `pio run -t upload` from this directory with PlatformIO installed.
+2. On first boot, scan the on-screen Wi-Fi QR code with your phone and join the temporary network. To reopen setup later, hold the side button for ten seconds. If the form does not open automatically, visit `http://192.168.4.1` while connected.
+3. Enter your home Wi-Fi credentials, the printer's local IPv4 address, serial number and eight-character LAN access code. You can add a second Wi-Fi network. When editing the same network or printer, leave the password or access code blank to keep its saved value.
+4. Save and restart. The StickS3 displays the **ugurozer.ai** boot credit and connects to the printer. A DHCP reservation on your router keeps the printer address stable across power outages.
 
-## Kurulum ekranı ve veri saklama
+Each setup session generates a new Wi-Fi password. Settings are stored in the StickS3's NVS. The monitor tries saved networks in order, reconnects after a disconnect and maintains separate camera and status connections. Existing installations with a configured WebSocket relay can use it on the secondary network. The setup form configures direct printer access. Use a trusted network because the firmware does not verify the printer's TLS certificate.
 
-QR kod, her kurulum oturumunda üretilen geçici Wi-Fi parolasını içerir. Mobil form doğrudan StickS3 üzerinde çalışır. Aynı ağı veya yazıcıyı düzenlerken parola ya da LAN kodunu boş bırakmak mevcut değeri korur. Yazıcı saat tahmini için ağ saatini, kamera ve telemetri için yerel bağlantıyı kullanır. TLS bağlantısında yazıcı sertifikası doğrulanmadığı için cihazı güvendiğin yerel ağda kullan.
+## Printer compatibility
 
-**Geliştirici:** ugurozer.ai
+The P1S camera and MQTT status feed have been verified on hardware. Camera-equipped P1P, A1 and A1 mini printers use the same local TLS/JPEG camera (TCP 6000) and MQTT (TCP 8883) protocols and have not been tested on this device. The printer must allow LAN access. Models that require an RTSPS/H.264 camera stream are outside the current direct-camera support.
+
+**Developer** · ugurozer.ai

@@ -26,13 +26,13 @@ void loadSettings(){
   }
 }
 
-const char setupPage[] PROGMEM=R"PAGE(<!doctype html><html lang="tr"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>StickS3 · Bağlantı</title><style>
+const char setupPage[] PROGMEM=R"PAGE(<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>StickS3 · Setup</title><style>
 *{box-sizing:border-box}body{margin:0;background:#102421;color:#f2faf6;font:16px system-ui}main{max-width:440px;margin:auto;padding:28px 18px}h1{margin:0 0 24px;font-size:32px}fieldset{background:#18332e;border:1px solid #39524a;border-radius:16px;margin:0 0 20px;padding:14px 16px 18px}legend{font-weight:700;color:#a0edbc}label{display:block;margin-top:12px}input{width:100%;margin-top:5px;border:1px solid #668078;border-radius:8px;padding:11px;background:#102421;color:white;font:inherit}button{width:100%;border:0;border-radius:12px;background:#a0edbc;color:#102421;padding:15px;font:bold 16px system-ui}small{color:#c0d1ca}
-</style><main><h1>StickS3 bağlantısı</h1><form method="post" action="/save"><input type="hidden" name="nonce" value="@NONCE@"><fieldset><legend>Ev ağı</legend>
-<label>Wi-Fi adı<input required maxlength="32" name="ssid" value="@SSID@"></label><label>Wi-Fi şifresi<input type="password" name="pass" maxlength="63"></label><small>Ağ aynıysa boş bırakarak kayıtlı şifreyi koruyabilirsin.</small></fieldset>
-<fieldset><legend>Bambu Lab yazıcı</legend><small>P1S · P1P · A1 · A1 mini</small><label>Yazıcının yerel IP adresi<input required name="ip" inputmode="decimal" value="@IP@"></label><label>Yazıcı seri numarası<input required name="serial" maxlength="32" value="@SERIAL@"></label><label>LAN erişim kodu<input type="password" name="code" maxlength="8"></label><small>Yazıcı aynıysa kayıtlı kodu korumak için boş bırak.</small></fieldset>
-<fieldset><legend>İkinci Wi-Fi (isteğe bağlı)</legend><label>Wi-Fi adı<input name="ssid2" maxlength="32" value="@SSID2@"></label><label>Wi-Fi şifresi<input type="password" name="pass2" maxlength="63"></label></fieldset>
-<button>Kaydet ve yeniden başlat</button></form></main></html>)PAGE";
+</style><main><h1>Connect your StickS3</h1><form method="post" action="/save"><input type="hidden" name="nonce" value="@NONCE@"><fieldset><legend>Home network</legend>
+<label>Wi-Fi name<input required maxlength="32" name="ssid" value="@SSID@"></label><label>Wi-Fi password<input type="password" name="pass" maxlength="63"></label><small>For the same network, leave blank to keep the saved password.</small></fieldset>
+<fieldset><legend>Bambu Lab printer</legend><small>P1S · P1P · A1 · A1 mini</small><label>Printer IP address<input required name="ip" inputmode="decimal" value="@IP@"></label><label>Printer serial number<input required name="serial" maxlength="32" value="@SERIAL@"></label><label>LAN access code<input type="password" name="code" maxlength="8"></label><small>For the same printer, leave blank to keep the saved code.</small></fieldset>
+<fieldset><legend>Second Wi-Fi network (optional)</legend><label>Wi-Fi name<input name="ssid2" maxlength="32" value="@SSID2@"></label><label>Wi-Fi password<input type="password" name="pass2" maxlength="63"></label></fieldset>
+<button>Save and restart</button></form></main></html>)PAGE";
 
 String htmlValue(String value){
   value.replace("&","&amp;"); value.replace("\"","&quot;"); value.replace("<","&lt;"); value.replace(">","&gt;");
@@ -52,8 +52,8 @@ void runPortal(){
   lcd.qrcode(qr.c_str(),4,4,127,4,true);
   lcd.setTextColor(TFT_BLACK,TFT_WHITE);
   lcd.setTextSize(1);
-  lcd.setCursor(138,26); lcd.print("Wi-Fi kurulumu");
-  lcd.setCursor(138,49); lcd.print("QR kodu okut");
+  lcd.setCursor(138,26); lcd.print("Wi-Fi setup");
+  lcd.setCursor(138,49); lcd.print("Scan QR code");
   lcd.setCursor(138,79); lcd.print("192.168.4.1");
   DNSServer dns;
   dns.start(53,"*",WiFi.softAPIP());
@@ -66,7 +66,7 @@ void runPortal(){
     http.sendHeader("Cache-Control","no-store"); http.send(200,"text/html; charset=utf-8",page);
   });
   http.on("/save",HTTP_POST,[&](){
-    if(http.arg("nonce")!=nonce){http.send(403,"text/plain","Formu tekrar acin.");return;}
+    if(http.arg("nonce")!=nonce){http.send(403,"text/plain","Reopen the setup form.");return;}
     JsonDocument doc;
     for(size_t i=0;i<9;i++) doc[settingsKeys[i]]=*settingsValues[i];
     for(auto key:{"ssid","ssid2","ip","serial"}) doc[key]=http.arg(key);
@@ -79,11 +79,11 @@ void runPortal(){
     if(!http.arg("ssid").length() || http.arg("ssid").length()>32 || http.arg("ssid2").length()>32 ||
        !ip.fromString(http.arg("ip")) || !serial.length() || serial.length()>32 || code.length()!=8 ||
        pass.length()>63 || pass2.length()>63){
-      http.send(400,"text/plain; charset=utf-8","Ağ adı, IP, seri numarası ve 8 karakterlik LAN kodunu kontrol edip geri dön.");return;
+      http.send(400,"text/plain; charset=utf-8","Go back and check the network name, printer IP, serial number and eight-character LAN code.");return;
     }
     doc["pass"]=pass; doc["pass2"]=pass2; doc["code"]=code;
-    if(!saveSettings(doc)){http.send(500,"text/plain","Kaydedilemedi.");return;}
-    http.send(200,"text/plain; charset=utf-8","Ayarlar kaydedildi. StickS3 yeniden başlıyor.");
+    if(!saveSettings(doc)){http.send(500,"text/plain","Could not save settings.");return;}
+    http.send(200,"text/plain; charset=utf-8","Settings saved. Your StickS3 is restarting.");
     restartAt=millis()+800;
   });
   http.onNotFound([&](){http.sendHeader("Location","http://192.168.4.1/");http.send(302);});

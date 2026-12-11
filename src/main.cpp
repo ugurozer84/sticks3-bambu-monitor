@@ -57,7 +57,7 @@ void playAlerts(void*){
       if(playing){
         M5.Speaker.stop();
         playing=false;
-        Serial.println("Uyari onaylandi");
+        Serial.println("Alert acknowledged");
       }else{
         uint8_t key=1;
         xQueueSend(keyEvents,&key,0);
@@ -104,7 +104,7 @@ void ingest(JsonVariantConst p, bool remote){
     if(!fault) xQueueSend(sounds,&event,0);
   }
   if(st.is<const char*>()) lastState=state;
-  if(!updated) Serial.println("Baski verisi alindi");
+  if(!updated) Serial.println("Print data received");
   updated = millis();
 }
 
@@ -124,7 +124,7 @@ void servicePanel(){
   uint8_t press;
   if(xQueueReceive(keyEvents, &press, 0) == pdTRUE){
     panel = !panel;
-    Serial.println(panel ? "Bilgi ekrani" : "Kamera ekrani");
+    Serial.println(panel ? "Print status" : "Camera view");
     M5.Display.fillScreen(0);
     frames = 0;
     nextPaint = 0;
@@ -134,7 +134,7 @@ void servicePanel(){
 
   bool live = updated && millis()-updated<90000;
   String progress = live && pct>=0 ? String(pct)+"%" : "--";
-  String remaining = live && minutes>=0 ? String(minutes/60)+"sa "+String(minutes%60)+"dk" : "--";
+  String remaining = live && minutes>=0 ? String(minutes/60)+"h "+String(minutes%60)+"m" : "--";
   char eta[8]="--";
   time_t now = time(nullptr);
   if(live && minutes>=0 && now>1700000000 && (state=="RUNNING" || state=="PREPARE")){
@@ -153,15 +153,15 @@ void servicePanel(){
     info.fillRect(0, 0, w * constrain(pct, 0, 100) / 100, h,
                   interrupted ? 0xB12E37U : 0x087044U);
 
-  String label = live && state.length() ? state : "Veri bekleniyor";
-  if(state == "RUNNING" && live) label = "Baskida";
-  if(state == "FINISH" && live) label = "Tamamlandi";
-  if(paused && live) label = "Duraklatildi";
-  if(cancelled && live) label = "Iptal edildi";
-  if(state == "FAILED" && live) label = "Baski hatasi";
+  String label = live && state.length() ? state : "Waiting for data";
+  if(state == "RUNNING" && live) label = "Printing";
+  if(state == "FINISH" && live) label = "Finished";
+  if(paused && live) label = "Paused";
+  if(cancelled && live) label = "Cancelled";
+  if(state == "FAILED" && live) label = "Print failed";
   if(idle){
-    label = "Yazici hazir";
-    progress = "Bosta";
+    label = "Printer ready";
+    progress = "Idle";
     remaining = "--";
   }
   info.setTextDatum(middle_center);
@@ -180,12 +180,12 @@ void servicePanel(){
   }else info.drawString(title,w/2,10);
   String temperature = live && nozzle >= 0 ? String(nozzle) + " C" : "--";
   info.setFont(&fonts::Font2);
-  info.drawString(label + "   |   Nozul " + temperature, w/2, 31);
+  info.drawString(label + "   |   Nozzle " + temperature, w/2, 31);
   info.setFont(&fonts::FreeSansBold18pt7b);
   info.drawString(progress, w/2, 57);
   info.setFont(&fonts::Font2);
-  info.drawString("Kalan sure", w/4, 86);
-  info.drawString("Tahmini bitis", 3*w/4, 86);
+  info.drawString("Time left", w/4, 86);
+  info.drawString("Est. finish", 3*w/4, 86);
   info.setFont(&fonts::FreeSansBold12pt7b);
   if(info.textWidth(remaining) > w/2-4) info.setFont(&fonts::FreeSansBold9pt7b);
   info.drawString(remaining, w/4, 113);
@@ -238,7 +238,7 @@ void onWs(WStype_t type,uint8_t* data,size_t len){
     if(!deserializeJson(doc,data,len) && doc["mqtt"].as<bool>()) ingest(doc.as<JsonVariantConst>(),true);
   }
   if(type==WStype_BIN) drawFrame(data,len);
-  if(type==WStype_DISCONNECTED){frames=0;status("Aktarici bekleniyor");}
+  if(type==WStype_DISCONNECTED){frames=0;status("Waiting for relay");}
 }
 static bool readExact(WiFiClientSecure& c, uint8_t* dst, size_t n, uint32_t timeoutMs) {
   size_t got = 0;
@@ -262,15 +262,15 @@ static void put32(uint8_t* p, uint32_t v) { p[0]=v; p[1]=v>>8; p[2]=v>>16; p[3]=
 bool camConnect() {
   camNet.setInsecure();
   camNet.setTimeout(10);
-  Serial.println("Kamera baglaniyor...");
-  if (!camNet.connect(cfgIp.c_str(), 6000)) { Serial.println("Kamera baglanamadi"); return false; }
+  Serial.println("Connecting to camera...");
+  if (!camNet.connect(cfgIp.c_str(), 6000)) { Serial.println("Camera unavailable"); return false; }
   uint8_t auth[80] = {0};
   put32(auth + 0, 0x40);
   put32(auth + 4, 0x3000);
   strncpy((char*)auth + 16, "bblp", 32);
   strncpy((char*)auth + 48, cfgCode.c_str(), 32);
   camNet.write(auth, sizeof(auth));
-  Serial.println("Kamera baglandi");
+  Serial.println("Camera connected");
   return true;
 }
 bool startRelay() {
@@ -287,7 +287,7 @@ bool startRelay() {
   uint16_t port = colon < 0 ? (tls ? 443 : 80) : hostPort.substring(colon + 1).toInt();
   if (host.isEmpty()) return false;
   String url = path + "/ws?w=" + String(SCR_W) + "&token=" + cfgRelayToken;
-  Serial.printf("Aktarici: %s:%u%s\n", host.c_str(), port, path.c_str());
+  Serial.printf("Relay: %s:%u%s\n", host.c_str(), port, path.c_str());
   if (tls) ws.beginSSL(host.c_str(), port, url.c_str());
   else     ws.begin(host.c_str(), port, url.c_str());
   ws.onEvent(onWs);
@@ -303,7 +303,7 @@ bool connectWifi(uint32_t perNetMs) {
 #ifdef TEST_SKIP_HOME
     if (n.ssid == &cfgSsid) continue;            // test: ev ağını atla
 #endif
-    Serial.printf("WiFi deneniyor: %s\n", n.ssid->c_str());
+    Serial.printf("Trying Wi-Fi: %s\n", n.ssid->c_str());
     WiFi.disconnect();
     WiFi.begin(n.ssid->c_str(), n.pass->c_str());
     unsigned long t0 = millis();
@@ -368,22 +368,22 @@ void loop(){
   if(WiFi.status()!=WL_CONNECTED){
     updated=0; state=""; pct=minutes=nozzle=-1;
     mqtt.disconnect(); ws.disconnect(); camNet.stop(); frames=0;
-    status("WiFi araniyor");
+    status("Connecting to Wi-Fi");
     if(!connectWifi(12000)) return;
     configTzTime("TRT-3","pool.ntp.org","time.google.com");
     relay=WiFi.SSID()!=cfgSsid && cfgRelayUrl.length();
-    status(relay?"Aktarici bekleniyor":"Yazici bekleniyor");
+    status(relay?"Waiting for relay":"Waiting for printer");
     if(relay) startRelay();
   }
   if(relay){ws.loop();delay(1);return;}
   serviceMqtt();
-  if(!frame){status("PSRAM hatasi");delay(3000);return;}
+  if(!frame){status("PSRAM error");delay(3000);return;}
   if(!camNet.connected()){
     static unsigned long attempt=0;
     if(attempt && millis()-attempt<3000){delay(2);return;}
     attempt=millis();
     frames=0;
-    if(!camConnect()){status("Yazici bekleniyor");return;}
+    if(!camConnect()){status("Waiting for printer");return;}
   }
   uint8_t hdr[16];
   if(readExact(camNet,hdr,16,12000)){
